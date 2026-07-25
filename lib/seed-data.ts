@@ -1,0 +1,160 @@
+import type { Deployment, Service, AIAction } from '@/lib/types';
+
+// Fallback seed data used only if Supabase is unreachable on first load.
+// The source of truth is the Supabase database; these rows mirror the
+// migration's seed inserts so the UI degrades gracefully offline.
+
+export function seedDeployments(): Deployment[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: 'seed-marketing',
+      name: 'Marketing Site',
+      framework: 'nextjs',
+      type: 'web',
+      source: 'github',
+      repo_url: 'https://github.com/cloudos/marketing',
+      branch: 'main',
+      status: 'running',
+      environment: 'production',
+      domain: 'marketing.cloudos.local',
+      port: 3000,
+      image: 'cloudos/marketing:latest',
+      memory_limit_mb: 512,
+      cpu_limit: 0.5,
+      replicas: 2,
+      health: 'healthy',
+      last_deployed_at: now,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'seed-orders',
+      name: 'Orders API',
+      framework: 'fastapi',
+      type: 'api',
+      source: 'github',
+      repo_url: 'https://github.com/cloudos/orders-api',
+      branch: 'main',
+      status: 'running',
+      environment: 'production',
+      domain: 'api.cloudos.local',
+      port: 8000,
+      image: 'cloudos/orders-api:latest',
+      memory_limit_mb: 1024,
+      cpu_limit: 1.0,
+      replicas: 3,
+      health: 'healthy',
+      last_deployed_at: now,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'seed-worker',
+      name: 'Image Worker',
+      framework: 'node',
+      type: 'worker',
+      source: 'github',
+      repo_url: 'https://github.com/cloudos/image-worker',
+      branch: 'main',
+      status: 'running',
+      environment: 'production',
+      domain: null,
+      port: null,
+      image: 'cloudos/image-worker:latest',
+      memory_limit_mb: 2048,
+      cpu_limit: 1.5,
+      replicas: 2,
+      health: 'degraded',
+      last_deployed_at: now,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'seed-model',
+      name: 'Sentiment Model',
+      framework: 'python',
+      type: 'ai_model',
+      source: 'github',
+      repo_url: 'https://github.com/cloudos/sentiment-model',
+      branch: 'main',
+      status: 'building',
+      environment: 'staging',
+      domain: null,
+      port: 8500,
+      image: 'cloudos/sentiment:build',
+      memory_limit_mb: 4096,
+      cpu_limit: 2.0,
+      replicas: 1,
+      health: 'unknown',
+      last_deployed_at: null,
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+}
+
+export function seedServices(): Service[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: 'seed-pg',
+      name: 'Primary Postgres',
+      kind: 'postgres',
+      status: 'running',
+      version: '16',
+      connection_url: 'postgres://postgres:5432/primary',
+      storage_gb: 40,
+      memory_limit_mb: 1024,
+      attached_deployment_id: 'seed-orders',
+      health: 'healthy',
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'seed-redis',
+      name: 'Cache Redis',
+      kind: 'redis',
+      status: 'running',
+      version: '7',
+      connection_url: 'redis://redis:6379',
+      storage_gb: 2,
+      memory_limit_mb: 256,
+      attached_deployment_id: null,
+      health: 'healthy',
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'seed-kafka',
+      name: 'Events Kafka',
+      kind: 'kafka',
+      status: 'running',
+      version: '3.7',
+      connection_url: 'kafka://kafka:9092',
+      storage_gb: 50,
+      memory_limit_mb: 2048,
+      attached_deployment_id: null,
+      health: 'degraded',
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+}
+
+export function seedAIActions(): AIAction[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: 'seed-action-1',
+      deployment_id: 'seed-worker',
+      intent: 'diagnose',
+      prompt: 'Why is the Image Worker degraded?',
+      plan: 'Inspect container memory usage and restart policy. Worker exceeded 2GB RAM during image processing batch.',
+      status: 'completed',
+      result: 'Increased memory_limit_mb to 2048 and enabled auto-restart. Health recovered to running.',
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+}

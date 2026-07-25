@@ -1,0 +1,92 @@
+# ============================================================================
+# CloudOS AI — self-host stack (app + postgres)
+# ============================================================================
+# Brings up CloudOS AI with a local PostgreSQL. Traefik labels are included
+# for when you front the stack with a Traefik proxy (optional).
+#
+# Usage:
+#   cp .env.example .env   # edit values
+#   docker compose -f docker-compose.selfhost.yml up -d --build
+# ============================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: cloudos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cloudos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cloudos_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-cloudos}
+    volumes:
+      - cloudos-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cloudos} -d ${POSTGRES_DB:-cloudos}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - cloudos-net
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    container_name: cloudos-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      # Self-host database (the app talks to Supabase by default; for full
+      # local mode set NEXT_PUBLIC_SUPABASE_URL to the local PostgREST/Supabase
+      # stack, or keep the cloud project URL).
+      DATABASE_URL: postgres://${POSTGRES_USER:-cloudos}:${POSTGRES_PASSWORD:-cloudos_secret}@db:5432/${POSTGRES_DB:-cloudos}
+      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    networks:
+      - cloudos-net
+    # Optional Traefik labels (active only if a Traefik proxy is on this network)
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.cloudos.rule=Host(`${APP_DOMAIN:-cloudos.local}`)"
+      - "traefik.http.routers.cloudos.entrypoints=web"
+      - "traefik.http.services.cloudos.loadbalancer.server.port=3000"
+
+  # Optional reverse proxy — uncomment to enable auto-SSL on a real domain.
+  # traefik:
+  #   image: traefik:v3.1
+  #   command:
+  #     - "--providers.docker=true"
+  #     - "--providers.docker.exposedbydefault=false"
+  #     - "--entrypoints.web.address=:80"
+  #     - "--entrypoints.websecure.address=:443"
+  #     - "--certificatesresolvers.le.acme.tlschallenge=true"
+  #     - "--certificatesresolvers.le.acme.email=${LETSENCRYPT_EMAIL}"
+  #     - "--certificatesresolvers.le.acme.storage=/letsencrypt/acme.json"
+  #     - "--entrypoints.web.http.redirections.entryPoint.to=websecure"
+  #     - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - /var/run/docker.sock:/var/run/docker.sock:ro
+  #     - cloudos-letsencrypt:/letsencrypt
+  #   networks:
+  #     - cloudos-net
+
+volumes:
+  cloudos-db:
+  # cloudos-letsencrypt:
+
+networks:
+  cloudos-net:
+    driver: bridge
